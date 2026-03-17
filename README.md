@@ -9,6 +9,7 @@ Bonnefoy Florian
 
 Ce projet applique la méthode MERISE pour concevoir et développer une base de données de gestion industrielle d'une usine automatisée, inspirée du jeu Satisfactory. Il couvre la gestion des ressources, des recettes de fabrication, des machines, des lignes de production et des mouvements de stock.
 
+
 ## Partie 1 : Analyse des besoins et MCD
 
 ### I. Prompt utilisé
@@ -87,11 +88,10 @@ Fournis donc les règles de gestion et le dictionnaire de données.
 | Date de mise en service d'une machine | Date | 10 car. |
 | Date de dernière maintenance d'une machine | Date | 10 car. |
 
----
 
 ### IV. MCD
 
-![MCD](./mcd.png)
+![MCD](./mcd.PNG)
 
 #### Entités
 
@@ -118,3 +118,121 @@ Fournis donc les règles de gestion et le dictionnaire de données.
 - **Association récursive** : COMPOSEE_DE sur RESSOURCE — un composant peut être fabriqué à partir d'autres ressources (ex: Lingot de Fer → Minerai de Fer).
 - **Association ternaire** : AFFECTE relie LIGNE_PRODUCTION, MACHINE et RECETTE — une ligne de production affecte une machine spécifique à l'exécution d'une recette donnée.
 
+
+## Partie 2 : MLD, MPD, Insertion et Interrogation
+
+### V. MLD
+
+![MLD](./mld.png)
+
+Le MLD a été généré automatiquement depuis Looping à partir du MCD. Il contient les tables suivantes :
+
+| Table | Clé primaire | Clés étrangères |
+|---|---|---|
+| Ressource | id_ressource | — |
+| Recette | id_recette | — |
+| Ligne_Production | id_ligne | id_ressource → Ressource |
+| Machine_ | id_machine | id_ligne → Ligne_Production |
+| Necessite | (id_ressource, id_recette) | id_ressource, id_recette |
+| Produit | (id_ressource, id_recette, id_machine) | id_ressource, id_recette, id_machine |
+| Composee_de | (id_ressource, id_ressource_1) | id_ressource, id_ressource_1 → Ressource |
+| Affecte | (id_recette, id_machine, id_ligne) | id_recette, id_machine, id_ligne |
+| Mouvement_Stock | id_mouvement | id_ressource → Ressource |
+
+
+### VI. MPD — Création des tables
+
+Fichier : `1_creation.sql`
+
+Contient la création de toutes les tables avec :
+- Les clés primaires et étrangères nommées
+- `ON UPDATE CASCADE` sur toutes les clés étrangères
+- `ON DELETE CASCADE` pour les tables de liaison (Necessite, Produit, Composee_de, Affecte)
+- `ON DELETE RESTRICT` pour les données critiques (Ressource, Ligne_Production)
+
+Fichier : `2_contraintes.sql`
+
+Contient les contraintes de validation basées sur les règles métier :
+
+| Contrainte | Table | Règle |
+|---|---|---|
+| chk_stock_positif | Ressource | stock_ressource >= 0 |
+| chk_seuil_positif | Ressource | seuil_stock_min >= 0 |
+| chk_type_ressource | Ressource | type IN ('matiere_premiere', 'composant') |
+| chk_duree_cycle | Recette | duree_cycle > 0 |
+| chk_etat_machine | Machine_ | etat IN ('active', 'en_panne', 'en_maintenance', 'arretee') |
+| chk_cadence | Machine_ | cadence_nominale > 0 |
+| chk_taux_rendement | Machine_ | taux_rendement_ BETWEEN 0 AND 100 |
+| chk_consommation | Machine_ | consommation_elec > 0 |
+| chk_dates_machine | Machine_ | date_derniere_maintenance >= date_mise_en_service |
+| chk_statut_ligne | Ligne_Production | statut IN ('en_marche', 'arretee', 'degradee') |
+| chk_priorite | Ligne_Production | priorite_ligne BETWEEN 1 AND 99 |
+| chk_quantite_entree | Necessite | quantite_entree > 0 |
+| chk_quantite_sortie | Produit | quantite_sortie > 0 |
+| chk_type_mouvement | Mouvement_Stock | type IN ('entree', 'sortie') |
+| chk_quantite_mouvement | Mouvement_Stock | quantite_mouvement > 0 |
+
+
+### VII. Insertion des données
+
+Fichier : `3_insertion.sql` — généré avec l'aide d'une IA générative.
+
+Le prompt utilisé pour la génération est disponible dans le fichier `prompt_insertion.txt`.
+
+Données insérées :
+- 15 ressources (5 matières premières + 10 composants inspirés de Satisfactory)
+- 10 recettes de fabrication cohérentes
+- 4 lignes de production
+- 12 machines (Fonderie, Constructeur, Assembleur)
+- 13 associations Necessite (entrées de recettes)
+- 10 associations Produit (sorties de recettes)
+- 12 compositions Composee_de
+- 11 affectations Affecte
+- 20 mouvements de stock (entrées et sorties)
+
+
+### VIII. Scénario d'utilisation et interrogation de la BD
+
+Fichier : `4_interrogation.sql`
+
+#### Scénario
+
+**Rôle** : Responsable de production de l'usine automatisée.
+
+**Objectif** : Le responsable veut analyser l'état global de l'usine pour optimiser la production. Il consulte les stocks critiques, les performances des machines par ligne, les recettes actives et les mouvements de stock récents pour identifier les goulots d'étranglement et anticiper les ruptures de stock.
+
+#### Requêtes implémentées
+
+**Projections et sélections (8 requêtes)**
+- Liste des ressources triées par stock croissant
+- Ressources en alerte (stock < seuil minimum)
+- Machines actives triées par cadence
+- Types de machines distincts
+- Recettes contenant 'Fer' dans leur nom (LIKE)
+- Machines avec rendement entre 80 et 100% (BETWEEN)
+- Mouvements d'entrée en janvier 2025
+- Composants avec stock > 50
+
+**Agrégations GROUP BY / HAVING (6 requêtes)**
+- Stock total par type de ressource (SUM)
+- Nombre de machines par type avec HAVING > 2 (COUNT)
+- Taux de rendement moyen par ligne (AVG)
+- Total entrées/sorties par ressource (SUM + CASE)
+- Durée de cycle moyenne des recettes (AVG, MIN, MAX)
+- Nombre de recettes par ligne (COUNT)
+
+**Jointures (6 requêtes)**
+- Machines avec leur ligne de production (JOIN simple)
+- Ressources nécessaires par recette (JOIN multiple)
+- Ressources produites par recette sur chaque machine (JOIN multiple)
+- Lignes avec composant cible (LEFT JOIN externe)
+- Affectations complètes ligne + machine + recette (JOIN multiple)
+- Mouvements de stock avec nom de ressource (JOIN simple)
+
+**Requêtes imbriquées (6 requêtes)**
+- Ressources utilisées dans au moins une recette (IN)
+- Ressources non produites par aucune recette (NOT IN)
+- Machines au-dessus de la moyenne par ligne (ALL)
+- Lignes avec au moins une machine active (EXISTS)
+- Recettes avec ressources sous le seuil (NOT EXISTS)
+- Composants avec stock inférieur à toute matière première (ANY)

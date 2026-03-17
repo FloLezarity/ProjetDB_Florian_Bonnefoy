@@ -1,0 +1,38 @@
+Tu es un expert en bases de données SQL et tu connais le jeu Satisfactory (Coffee Stain Studios).
+
+Je travaille sur une base de données de gestion d'une usine automatisée inspirée de Satisfactory. Voici la structure de mes tables :
+
+RESSOURCE (id_ressource AUTO_INCREMENT, nom_ressource, type_ressource IN ('matiere_premiere','composant'), unite_ressource, stock_ressource DECIMAL, seuil_stock_min DECIMAL)
+
+RECETTE (id_recette AUTO_INCREMENT, nom_recette, duree_cycle INT en secondes, est_alternative BOOLEAN)
+
+LIGNE_PRODUCTION (id_ligne AUTO_INCREMENT, nom_ligne, description_ligne, statut_ligne IN ('en_marche','arretee','degradee'), priorite_ligne INT 1-99, id_ressource FK)
+
+MACHINE_ (id_machine VARCHAR(20), nom_machine, type_machine, etat_operationnel IN ('active','en_panne','en_maintenance','arretee'), cadence_nominale DECIMAL, taux_rendement_ DECIMAL 0-100, consommation_elec DECIMAL, date_mise_en_service DATE, date_derniere_maintenance DATE, id_ligne FK)
+
+NECESSITE (id_ressource FK, id_recette FK, quantite_entree DECIMAL > 0)
+
+PRODUIT (id_ressource FK, id_recette FK, id_machine FK, quantite_sortie DECIMAL > 0)
+
+COMPOSEE_DE (id_ressource FK, id_ressource_1 FK)
+
+AFFECTE (id_recette FK, id_machine FK, id_ligne FK)
+
+MOUVEMENT_STOCK (id_mouvement AUTO_INCREMENT, date_heure_mouvement DATETIME, type_mouvement_ IN ('entree','sortie'), Origine_mouvement_ VARCHAR(30), motif_mouvement VARCHAR(100), quantite_mouvement DECIMAL > 0, id_ressource FK)
+
+Génère un fichier SQL d'insertion de données réalistes inspirées de Satisfactory avec :
+- 15 ressources (mix matières premières et composants cohérents avec Satisfactory : minerai de fer, lingot de fer, câble, fil de cuivre, plaque de fer, vis, rotor...)
+- 10 recettes cohérentes avec les ressources
+- 4 lignes de production
+- 12 machines réparties dans les lignes (Constructeur, Assembleur, Fonderie...)
+- Les entrées/sorties de chaque recette dans NECESSITE et PRODUIT
+- Les compositions dans COMPOSEE_DE (ex: rotor est composé de vis et tiges)
+- Les affectations dans AFFECTE
+- 20 mouvements de stock variés (entrées et sorties)
+
+Contraintes :
+- Respecte toutes les contraintes d'intégrité (FK, CHECK)
+- Les id dans NECESSITE, PRODUIT, AFFECTE, COMPOSEE_DE doivent correspondre aux id insérés
+- Utilise des INSERT INTO avec les valeurs dans le bon ordre
+- Commente chaque section
+- Ne génère que du SQL, sans explication ni markdown
